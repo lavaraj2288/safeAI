@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Service Operations Triage</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="topbar-title">
+          <div class="brand-row">
+            <span class="status-dot" aria-hidden="true"></span>
+            <h1>Service Operations Triage</h1>
+          </div>
+          <p class="subtitle" id="subtitle">Loading 30-day service usage telemetry…</p>
+        </div>
+        <div class="topbar-actions">
+          <button
+            type="button"
+            class="quality-pill"
+            id="quality-toggle"
+            aria-expanded="false"
+            aria-controls="quality-drawer"
+          >
+            <span class="quality-badge" id="quality-badge">Checking data hygiene…</span>
+            <span class="chevron" aria-hidden="true">▾</span>
+          </button>
+        </div>
+      </header>
+
+      <section class="quality-drawer hidden" id="quality-drawer" aria-label="Data quality handling log">
+        <div class="drawer-header">
+          <div>
+            <h2>Data Hygiene &amp; Rough-Edge Log</h2>
+            <p class="muted">
+              Issues detected automatically in <code>service-usage.json</code> so aggregates stay accurate.
+            </p>
+          </div>
+          <div class="quality-stats" id="quality-stats"></div>
+        </div>
+        <ul class="quality-list" id="quality-list"></ul>
+      </section>
+
+      <section class="filters-bar" aria-label="Dashboard filters">
+        <div class="filter-group">
+          <label for="service-select">Service</label>
+          <select id="service-select">
+            <option value="all">All services</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="start-date">From</label>
+          <input type="date" id="start-date" />
+        </div>
+
+        <div class="filter-group">
+          <label for="end-date">To</label>
+          <input type="date" id="end-date" />
+        </div>
+
+        <div class="preset-group" role="group" aria-label="Date presets">
+          <button type="button" class="preset-btn active" data-days="all">All 30d</button>
+          <button type="button" class="preset-btn" data-days="14">Last 14d</button>
+          <button type="button" class="preset-btn" data-days="7">Last 7d</button>
+        </div>
+
+        <div class="filter-group search-group">
+          <label for="search-input">Search</label>
+          <input
+            type="search"
+            id="search-input"
+            placeholder="Filter by service or region (e.g. search, eu-west-1)"
+          />
+        </div>
+
+        <button type="button" class="reset-btn hidden" id="reset-filters">Reset</button>
+      </section>
+
+      <section class="alerts-section" id="alerts-section" aria-label="Automated morning triage insights">
+        <div class="section-head">
+          <h2>Morning Triage Insights</h2>
+          <span class="muted" id="alerts-meta"></span>
+        </div>
+        <div class="alerts-grid" id="alerts-grid"></div>
+      </section>
+
+      <section class="kpi-grid" aria-label="Key operational metrics">
+        <article class="kpi-card">
+          <div class="kpi-label">Overall Error Rate</div>
+          <div class="kpi-value" id="kpi-error-rate">—</div>
+          <div class="kpi-sub" id="kpi-error-sub">—</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Avg P95 Latency</div>
+          <div class="kpi-value" id="kpi-p95">—</div>
+          <div class="kpi-sub" id="kpi-p95-sub">—</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Total Spend</div>
+          <div class="kpi-value" id="kpi-spend">—</div>
+          <div class="kpi-sub" id="kpi-spend-sub">—</div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Total Requests</div>
+          <div class="kpi-value" id="kpi-requests">—</div>
+          <div class="kpi-sub" id="kpi-requests-sub">—</div>
+        </article>
+      </section>
+
+      <section class="panel chart-panel" aria-label="Daily trend chart">
+        <div class="panel-header">
+          <div>
+            <h2 id="chart-title">Daily Trend</h2>
+            <p class="muted" id="chart-subtitle">Chronological daily aggregate across active filters</p>
+          </div>
+          <div class="metric-tabs" role="tablist" aria-label="Chart metric">
+            <button type="button" class="tab-btn active" data-metric="errorRatePct">Error Rate (%)</button>
+            <button type="button" class="tab-btn" data-metric="avgP95Ms">P95 Latency (ms)</button>
+            <button type="button" class="tab-btn" data-metric="costUsd">Spend ($)</button>
+            <button type="button" class="tab-btn" data-metric="requests">Requests</button>
+          </div>
+        </div>
+        <div class="chart-wrapper" id="chart-wrapper">
+          <div class="chart-tooltip hidden" id="chart-tooltip"></div>
+          <svg id="trend-chart" viewBox="0 0 920 260" preserveAspectRatio="none" role="img" aria-label="Daily metric trend"></svg>
+        </div>
+      </section>
+
+      <section class="panel table-panel" aria-label="Service breakdown">
+        <div class="panel-header">
+          <div>
+            <h2>Service Health &amp; Spend Breakdown</h2>
+            <p class="muted">Click any row to isolate that service; click column headers to sort.</p>
+          </div>
+          <span class="muted" id="table-count"></span>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th data-sort="service">Service</th>
+                <th data-sort="status">Status</th>
+                <th data-sort="totalRequests" class="num">Requests</th>
+                <th data-sort="errorRatePct" class="num">Error Rate</th>
+                <th class="spark-col">Error Trend</th>
+                <th data-sort="avgP95Ms" class="num">Avg P95</th>
+                <th data-sort="maxP95Ms" class="num">Max P95</th>
+                <th data-sort="totalCostUsd" class="num">Spend</th>
+                <th data-sort="costPer1kReqs" class="num">$/1k Reqs</th>
+                <th data-sort="daysReported" class="num">Days</th>
+              </tr>
+            </thead>
+            <tbody id="services-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="error-banner hidden" id="error-banner" role="alert"></div>
+    </div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
