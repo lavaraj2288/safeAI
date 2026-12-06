@@ -2,7 +2,13 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { handleHealth, handleUsage, loadDataset, sendJson } from './apiHandlers.js';
+import {
+  getCachedDataset,
+  handleHealth,
+  handleUsage,
+  loadDataset,
+  sendJson,
+} from './apiHandlers.js';
 
 export { loadDataset };
 
@@ -18,6 +24,12 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
 };
+
+function resolvePublicDir(customPublicDir) {
+  if (customPublicDir) return path.resolve(customPublicDir);
+  const fromRoot = path.join(ROOT_DIR, 'public');
+  return fs.existsSync(fromRoot) ? fromRoot : path.join(process.cwd(), 'public');
+}
 
 function serveStaticFile(res, publicDir, requestPath) {
   const safeRelative = requestPath === '/' ? 'index.html' : requestPath.replace(/^\/+/, '');
@@ -47,11 +59,10 @@ function serveStaticFile(res, publicDir, requestPath) {
   });
 }
 
-export function createServer({
-  cleanedData = loadDataset(),
-  publicDir = path.join(ROOT_DIR, 'public'),
-} = {}) {
-  return http.createServer((req, res) => {
+export function createRequestHandler({ cleanedData, publicDir } = {}) {
+  const resolvedPublicDir = resolvePublicDir(publicDir);
+
+  return (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       sendJson(res, 405, { error: 'Method not allowed' });
       return;
@@ -61,12 +72,12 @@ export function createServer({
     const pathname = url.pathname;
 
     if (pathname === '/api/health') {
-      handleHealth(req, res, cleanedData);
+      handleHealth(req, res, cleanedData ?? getCachedDataset());
       return;
     }
 
     if (pathname === '/api/usage') {
-      handleUsage(req, res, cleanedData);
+      handleUsage(req, res, cleanedData ?? getCachedDataset());
       return;
     }
 
@@ -75,9 +86,19 @@ export function createServer({
       return;
     }
 
-    serveStaticFile(res, path.resolve(publicDir), pathname);
-  });
+    serveStaticFile(res, resolvedPublicDir, pathname);
+  };
 }
+
+export function createServer(options = {}) {
+  const cleanedData = options.cleanedData ?? loadDataset();
+  return http.createServer(
+    createRequestHandler({ cleanedData, publicDir: options.publicDir })
+  );
+}
+
+const requestHandler = createRequestHandler();
+export default requestHandler;
 
 const isMainModule =
   process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;

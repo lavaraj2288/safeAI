@@ -52,8 +52,8 @@ Every anomaly is handled explicitly in [`src/dataProcessor.js`](src/dataProcesso
 
 - `src/dataProcessor.js` — Data cleaning, normalization, hygiene issue reporting, filtering, aggregations, and trend/degradation detection.
 - `src/apiHandlers.js` — Shared dataset loader and `/api/health` + `/api/usage` request handlers.
-- `src/localServer.js` — Lightweight `node:http` server (`npm start`) serving static assets and API routes locally.
-- `api/health.js` & `api/usage.js` + `vercel.json` — Vercel Serverless Function entrypoints for static `public/` + `/api/*` deployment.
+- `src/server.js` — `node:http` server (`npm start` locally) that also exports a default `(req, res)` handler for Vercel.
+- `vercel.json` — Bundles `service-usage.json` and `public/` with `src/server.js` for Vercel deployment.
 - `public/` — Zero-build HTML/CSS/ES-module frontend with custom SVG trend chart and sparklines.
 - `test/dataProcessor.test.js` & `test/server.test.js` — Unit and API integration tests.
 

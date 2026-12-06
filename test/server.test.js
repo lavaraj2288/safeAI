@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createServer, loadDataset } from '../src/localServer.js';
-import healthHandler from '../api/health.js';
-import usageHandler from '../api/usage.js';
+import requestHandler, { createServer, loadDataset } from '../src/server.js';
 
 async function withServer(run) {
   const cleanedData = loadDataset();
@@ -73,12 +71,12 @@ test('GET /api/usage validates date parameters and returns 404 on unknown API ro
   });
 });
 
-test('Vercel serverless handlers /api/health and /api/usage return expected responses', async () => {
-  const health = await invokeHandler(healthHandler, '/api/health');
+test('Default exported Vercel request handler serves /api/health and /api/usage', async () => {
+  const health = await invokeHandler(requestHandler, '/api/health');
   assert.equal(health.statusCode, 200);
   assert.equal(health.body.rowsLoaded, 239);
 
-  const usage = await invokeHandler(usageHandler, '/api/usage?service=search');
+  const usage = await invokeHandler(requestHandler, '/api/usage?service=search');
   assert.equal(usage.statusCode, 200);
   assert.equal(usage.body.services.length, 1);
   assert.equal(usage.body.services[0].service, 'search');

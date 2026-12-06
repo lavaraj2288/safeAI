@@ -3,8 +3,9 @@
   "version": "1.0.0",
   "description": "Operations morning triage dashboard for 30-day multi-service usage telemetry",
   "type": "module",
+  "main": "src/server.js",
   "scripts": {
-    "start": "node src/localServer.js",
+    "start": "node src/server.js",
     "test": "node --test test/*.test.js"
   },
   "engines": {
