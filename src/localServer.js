@@ -2,7 +2,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { cleanUsageData, queryUsageData } from './dataProcessor.js';
+import { handleHealth, handleUsage, loadDataset, sendJson } from './apiHandlers.js';
+
+export { loadDataset };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,23 +18,6 @@ const MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
 };
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-export function loadDataset(dataPath = path.join(ROOT_DIR, 'service-usage.json')) {
-  const rawText = fs.readFileSync(dataPath, 'utf-8');
-  const rawRows = JSON.parse(rawText);
-  return cleanUsageData(rawRows);
-}
-
-function sendJson(res, statusCode, payload) {
-  const body = JSON.stringify(payload);
-  res.writeHead(statusCode, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Cache-Control': 'no-store',
-  });
-  res.end(body);
-}
 
 function serveStaticFile(res, publicDir, requestPath) {
   const safeRelative = requestPath === '/' ? 'index.html' : requestPath.replace(/^\/+/, '');
@@ -76,40 +61,12 @@ export function createServer({
     const pathname = url.pathname;
 
     if (pathname === '/api/health') {
-      sendJson(res, 200, {
-        status: 'ok',
-        rowsLoaded: cleanedData.counts.cleanedRowCount,
-        rawRowCount: cleanedData.counts.rawRowCount,
-      });
+      handleHealth(req, res, cleanedData);
       return;
     }
 
     if (pathname === '/api/usage') {
-      const service = url.searchParams.get('service') || 'all';
-      const startDate = url.searchParams.get('startDate') || '';
-      const endDate = url.searchParams.get('endDate') || '';
-      const search = url.searchParams.get('search') || '';
-
-      if (startDate && !ISO_DATE_RE.test(startDate)) {
-        sendJson(res, 400, { error: 'startDate must be YYYY-MM-DD' });
-        return;
-      }
-      if (endDate && !ISO_DATE_RE.test(endDate)) {
-        sendJson(res, 400, { error: 'endDate must be YYYY-MM-DD' });
-        return;
-      }
-      if (startDate && endDate && startDate > endDate) {
-        sendJson(res, 400, { error: 'startDate cannot be after endDate' });
-        return;
-      }
-
-      const payload = queryUsageData(cleanedData, {
-        service,
-        startDate,
-        endDate,
-        search,
-      });
-      sendJson(res, 200, payload);
+      handleUsage(req, res, cleanedData);
       return;
     }
 
